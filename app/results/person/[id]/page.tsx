@@ -77,7 +77,7 @@ export default function PersonDetailPage() {
         {/* Item Breakdown */}
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Item Breakdown
+            Item Breakdown (After Taxes)
           </h2>
           
           {personResult.itemBreakdown.length === 0 ? (
