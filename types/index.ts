@@ -31,7 +31,6 @@ export interface SplitSession {
   tipMode: TipMode;
   tipValue: number; // percentage 0-100 or cents
   tipSplitMode: "equal" | "proportional"; // default "equal"
-  taxSplitMode: "proportional" | "equal"; // default "proportional"
 }
 
 export interface PersonResult {

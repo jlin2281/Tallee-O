@@ -255,18 +255,23 @@ function generatePayerSettlements(
 }
 
 export function calculateSplit(session: SplitSession, payerId?: string): CalculationResult {
-  const { people, items, taxRatePercent, tipMode, tipValue, tipSplitMode, taxSplitMode } = session;
+  const { people, items, taxRatePercent, tipMode, tipValue, tipSplitMode } = session;
   
   // Step 1: Calculate item totals with tax and discount, then split among people
   const personSubtotals = new Map<string, number>();
-  const personTaxBases = new Map<string, number>(); // Tax base is original item price (not discounted)
+  const personTaxShares = new Map<string, number>(); // Track each person's share of tax
   const itemResults: ItemResult[] = [];
   const personItemBreakdown = new Map<string, { itemId: string; name: string; shareCents: number }[]>();
+  
+  // Track totals for display
+  let totalOriginalSubtotalCents = 0; // Sum of original item prices (before tax and discount)
+  let totalTaxCents = 0; // Sum of all item taxes
+  let totalDiscountCents = 0; // Sum of all item discounts
   
   // Initialize maps
   for (const person of people) {
     personSubtotals.set(person.id, 0);
-    personTaxBases.set(person.id, 0);
+    personTaxShares.set(person.id, 0);
     personItemBreakdown.set(person.id, []);
   }
   
@@ -286,6 +291,11 @@ export function calculateSplit(session: SplitSession, payerId?: string): Calcula
         itemDiscountAmount = Math.min(item.discountValue, item.priceCents + itemTaxAmount);
       }
     }
+    
+    // Update display totals
+    totalOriginalSubtotalCents += item.priceCents;
+    totalTaxCents += itemTaxAmount;
+    totalDiscountCents += itemDiscountAmount;
     
     // Calculate total item cost after tax and discount
     const itemTotalCents = Math.max(0, item.priceCents + itemTaxAmount - itemDiscountAmount);
@@ -324,18 +334,18 @@ export function calculateSplit(session: SplitSession, payerId?: string): Calcula
       personShares,
     });
     
-    // Update person subtotals and tax bases
+    // Update person subtotals (these are actually person totals including tax and discount)
+    // Also calculate each person's share of tax for this item
     for (const share of shares) {
       const currentSubtotal = personSubtotals.get(share.personId) || 0;
       personSubtotals.set(share.personId, currentSubtotal + share.shareCents);
       
-      // Add to tax base if item is taxed (using original price proportion)
-      if (item.taxed) {
-        // Calculate the proportion of the item this person is paying
-        const proportion = itemTotalCents > 0 ? share.shareCents / itemTotalCents : 0;
-        const taxBaseContribution = Math.round(item.priceCents * proportion);
-        const currentTaxBase = personTaxBases.get(share.personId) || 0;
-        personTaxBases.set(share.personId, currentTaxBase + taxBaseContribution);
+      // Calculate this person's share of tax for this item
+      // Tax is split in proportion to the share of the item total
+      if (itemTaxAmount > 0 && itemTotalCents > 0) {
+        const taxShare = Math.round((itemTaxAmount * share.shareCents) / itemTotalCents);
+        const currentTaxShare = personTaxShares.get(share.personId) || 0;
+        personTaxShares.set(share.personId, currentTaxShare + taxShare);
       }
       
       // Add to item breakdown
@@ -349,44 +359,20 @@ export function calculateSplit(session: SplitSession, payerId?: string): Calcula
     }
   }
   
-  // Step 2: Calculate total tax (should match sum of item tax amounts)
-  const totalTaxBase = Array.from(personTaxBases.values()).reduce((sum, base) => sum + base, 0);
-  const totalTaxCents = Math.round(totalTaxBase * taxRatePercent / 100);
+  // Step 2: No additional tax calculation needed at summary level
+  // Tax is already included in item totals (personSubtotals)
+  // We've already calculated each person's share of tax in personTaxShares
   
-  // Step 3: Calculate tax per person
-  const personTaxes = new Map<string, number>();
-  
-  if (taxSplitMode === 'equal') {
-    // Divide tax equally among all people with round-robin remainder using current offset
-    const { shares: taxShares, nextStartIndex } = distributeWithRoundRobin(
-      totalTaxCents,
-      people.length,
-      roundRobinOffset
-    );
-    
-    for (let i = 0; i < people.length; i++) {
-      personTaxes.set(people[i].id, taxShares[i]);
-    }
-    
-    // Update offset for next distribution (tip)
-    roundRobinOffset = nextStartIndex;
-  } else {
-    // Proportional tax based on tax base
-    const taxBases = people.map(person => personTaxBases.get(person.id) || 0);
-    const exactTaxes = taxBases.map(base => (totalTaxCents * base) / totalTaxBase);
-    const roundedTaxes = distributeRemainderRoundRobin(exactTaxes, totalTaxCents);
-    
-    for (let i = 0; i < people.length; i++) {
-      personTaxes.set(people[i].id, roundedTaxes[i]);
-    }
-  }
+  // Calculate total after tax and discount for proportional tip calculation
+  const totalAfterTaxAndDiscountCents = Array.from(personSubtotals.values()).reduce((sum, subtotal) => sum + subtotal, 0);
   
   // Step 4: Calculate total tip
-  const totalSubtotalCents = Array.from(personSubtotals.values()).reduce((sum, subtotal) => sum + subtotal, 0);
+  // Tip is calculated on the original subtotal (before tax and discount)
+  // This matches the UI calculation in TipSection component
   let totalTipCents = 0;
   
   if (tipMode === 'percentage') {
-    totalTipCents = Math.round(totalSubtotalCents * tipValue / 100);
+    totalTipCents = Math.round(totalOriginalSubtotalCents * tipValue / 100);
   } else {
     totalTipCents = tipValue; // Already in cents
   }
@@ -409,9 +395,9 @@ export function calculateSplit(session: SplitSession, payerId?: string): Calcula
     // Update offset (though not used further)
     roundRobinOffset = nextStartIndex;
   } else {
-    // Proportional tip based on subtotal
+    // Proportional tip based on each person's share of the total bill (including tax and discount)
     const subtotals = people.map(person => personSubtotals.get(person.id) || 0);
-    const exactTips = subtotals.map(subtotal => (totalTipCents * subtotal) / totalSubtotalCents);
+    const exactTips = subtotals.map(subtotal => (totalTipCents * subtotal) / totalAfterTaxAndDiscountCents);
     const roundedTips = distributeRemainderRoundRobin(exactTips, totalTipCents);
     
     for (let i = 0; i < people.length; i++) {
@@ -420,26 +406,33 @@ export function calculateSplit(session: SplitSession, payerId?: string): Calcula
   }
   
   // Step 6: Build person results
-  const personResults: PersonResult[] = people.map(person => {
-    const subtotalCents = personSubtotals.get(person.id) || 0;
-    const taxCents = personTaxes.get(person.id) || 0;
-    const tipCents = personTips.get(person.id) || 0;
-    const totalCents = subtotalCents + taxCents + tipCents;
-    
-    return {
-      personId: person.id,
-      name: person.name,
-      color: person.color,
-      subtotalCents,
-      taxCents,
-      tipCents,
-      totalCents,
-      itemBreakdown: personItemBreakdown.get(person.id) || [],
-    };
-  });
+const personResults: PersonResult[] = people.map(person => {
+  const totalWithTaxAndDiscountCents = personSubtotals.get(person.id) || 0; // already includes tax and discount
+  const taxCents = personTaxShares.get(person.id) || 0; // for display only
+  const tipCents = personTips.get(person.id) || 0;
+  
+  // subtotalCents for display = person's share MINUS their tax share
+  // (so the receipt shows base price separately from tax)
+  const subtotalCents = totalWithTaxAndDiscountCents - taxCents;
+  
+  // totalCents = what they owe: item totals (already includes tax/discount) + tip
+  const totalCents = totalWithTaxAndDiscountCents + tipCents;
+
+  return {
+    personId: person.id,
+    name: person.name,
+    color: person.color,
+    subtotalCents,
+    taxCents,
+    tipCents,
+    totalCents,
+    itemBreakdown: personItemBreakdown.get(person.id) || [],
+  };
+});
   
   // Step 7: Calculate grand total
-  const grandTotalCents = totalSubtotalCents + totalTaxCents + totalTipCents;
+  // Grand total = original subtotal + tax - discount + tip
+  const grandTotalCents = totalOriginalSubtotalCents + totalTaxCents - totalDiscountCents + totalTipCents;
   
   // Step 8: Generate settlements
   let settlements: SettlementTransaction[] = [];
@@ -453,7 +446,7 @@ export function calculateSplit(session: SplitSession, payerId?: string): Calcula
     personResults,
     itemResults,
     settlements,
-    totalSubtotalCents,
+    totalSubtotalCents: totalOriginalSubtotalCents, // Return original subtotal (before tax and discount)
     totalTaxCents,
     totalTipCents,
     grandTotalCents,
