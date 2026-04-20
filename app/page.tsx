@@ -30,7 +30,6 @@ export default function HomePage() {
     tipMode: 'percentage',
     tipValue: 0,
     tipSplitMode: 'equal',
-    taxSplitMode: 'proportional',
   });
 
   // Load session from localStorage on mount (client-side only)
@@ -48,7 +47,6 @@ export default function HomePage() {
         tipMode: 'percentage',
         tipValue: 0,
         tipSplitMode: 'equal',
-        taxSplitMode: 'proportional',
       });
     }
   }, []);
@@ -66,7 +64,6 @@ export default function HomePage() {
     session.tipMode,
     session.tipValue,
     session.tipSplitMode,
-    session.taxSplitMode,
   ]);
 
   // People management
@@ -258,7 +255,6 @@ export default function HomePage() {
                 tipMode: 'percentage',
                 tipValue: 0,
                 tipSplitMode: 'equal',
-                taxSplitMode: 'proportional',
               });
             }}
             className="w-full px-4 py-2 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-medium rounded-lg transition-colors"
