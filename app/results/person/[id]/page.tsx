@@ -77,7 +77,7 @@ export default function PersonDetailPage() {
         {/* Item Breakdown */}
         <div className="bg-white dark:bg-gray-800 rounded-xl shadow p-6">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
-            Item Breakdown (After Taxes)
+            Item Breakdown (Base Price)
           </h2>
           
           {personResult.itemBreakdown.length === 0 ? (
@@ -115,6 +115,14 @@ export default function PersonDetailPage() {
                 {formatCents(personResult.subtotalCents)}
               </span>
             </div>
+            {personResult.discountCents > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-gray-600 dark:text-gray-400">Discounts</span>
+                <span className="font-medium text-green-600 dark:text-green-400">
+                  −{formatCents(personResult.discountCents)}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-gray-600 dark:text-gray-400">Tax</span>
               <span className="font-medium text-gray-900 dark:text-white">

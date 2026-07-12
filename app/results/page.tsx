@@ -69,6 +69,14 @@ export default function ResultsPage() {
                 {formatCents(result.totalSubtotalCents)}
               </span>
             </div>
+            {result.totalDiscountCents > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-gray-600 dark:text-gray-400">Discounts</span>
+                <span className="font-medium text-green-600 dark:text-green-400">
+                  −{formatCents(result.totalDiscountCents)}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="text-gray-600 dark:text-gray-400">Tax</span>
               <span className="font-medium text-gray-900 dark:text-white">

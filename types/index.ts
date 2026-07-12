@@ -37,20 +37,31 @@ export interface PersonResult {
   personId: string;
   name: string;
   color: string;
-  subtotalCents: number;
-  taxCents: number;
-  tipCents: number;
-  totalCents: number;
-  itemBreakdown: { itemId: string; name: string; shareCents: number }[];
+  subtotalCents: number;   // base price share (before tax, before discount)
+  discountCents: number;   // their share of discounts applied
+  taxCents: number;        // their share of tax
+  tipCents: number;        // their share of tip
+  totalCents: number;      // subtotal - discount + tax + tip
+  itemBreakdown: {
+    itemId: string;
+    name: string;
+    shareCents: number;    // base price share only
+  }[];
 }
 
 export interface ItemResult {
   itemId: string;
   name: string;
-  priceCents: number;
+  priceCents: number;          // original item price
+  displayPriceCents: number;   // price - discount (what was actually split)
   taxed: boolean;
   splitMode: SplitMode;
-  personShares: { personId: string; name: string; color: string; shareCents: number }[];
+  personShares: {
+    personId: string;
+    name: string;
+    color: string;
+    shareCents: number;        // final share including tax, excluding discount
+  }[];
 }
 
 export interface SettlementTransaction {
@@ -67,7 +78,8 @@ export interface CalculationResult {
   personResults: PersonResult[];
   itemResults: ItemResult[];
   settlements: SettlementTransaction[];
-  totalSubtotalCents: number;
+  totalSubtotalCents: number;  // sum of original item prices
+  totalDiscountCents: number;  // sum of discounts
   totalTaxCents: number;
   totalTipCents: number;
   grandTotalCents: number;

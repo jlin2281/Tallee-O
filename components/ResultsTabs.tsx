@@ -125,9 +125,16 @@ export default function ResultsTabs({ result }: ResultsTabsProps) {
                     </div>
                   </div>
                   <div className="flex items-center space-x-4">
-                    <span className="font-semibold text-gray-900 dark:text-white">
-                      {formatCents(item.priceCents)}
-                    </span>
+                    <div className="flex items-center space-x-2">
+                      {item.priceCents !== item.displayPriceCents && (
+                        <span className="text-sm text-gray-400 dark:text-gray-500 line-through">
+                          {formatCents(item.priceCents)}
+                        </span>
+                      )}
+                      <span className="font-semibold text-gray-900 dark:text-white">
+                        {formatCents(item.displayPriceCents)}
+                      </span>
+                    </div>
                     <svg
                       className="w-5 h-5 text-gray-400"
                       fill="none"
