@@ -74,8 +74,13 @@ export default function ItemDetailPage() {
           </h1>
           <div className="flex items-center space-x-4">
             <div className="text-xl font-semibold text-gray-900 dark:text-white">
-              {formatCents(itemResult.priceCents)}
+              {formatCents(itemResult.displayPriceCents)}
             </div>
+            {itemResult.priceCents !== itemResult.displayPriceCents && (
+              <div className="text-lg text-gray-400 dark:text-gray-500 line-through">
+                {formatCents(itemResult.priceCents)}
+              </div>
+            )}
             {!itemResult.taxed && (
               <span className="px-3 py-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400 rounded-full text-sm">
                 Not taxed
@@ -133,11 +138,20 @@ export default function ItemDetailPage() {
             </div>
             
             <div className="flex items-center justify-between">
-              <span className="text-gray-600 dark:text-gray-400">Total price</span>
+              <span className="text-gray-600 dark:text-gray-400">Original price</span>
               <span className="font-medium text-gray-900 dark:text-white">
                 {formatCents(itemResult.priceCents)}
               </span>
             </div>
+            
+            {itemResult.priceCents !== itemResult.displayPriceCents && (
+              <div className="flex items-center justify-between">
+                <span className="text-gray-600 dark:text-gray-400">After discount</span>
+                <span className="font-medium text-green-600 dark:text-green-400">
+                  {formatCents(itemResult.displayPriceCents)}
+                </span>
+              </div>
+            )}
             
             <div className="flex items-center justify-between">
               <span className="text-gray-600 dark:text-gray-400">Number of people</span>
